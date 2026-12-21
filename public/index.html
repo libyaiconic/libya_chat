@@ -1,0 +1,1393 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Libya Chat</title>
+  <style>
+    :root {
+      --bg: #071213;
+      --bg-elev: #0c1c1e;
+      --surface: #102427;
+      --surface-2: #153034;
+      --accent: #14b8a6;
+      --accent-2: #2dd4bf;
+      --accent-ink: #041314;
+      --text: #e6f7f5;
+      --muted: #8fb5b1;
+      --border: rgba(45, 212, 191, 0.18);
+      --danger: #ef4444;
+      --warn: #f59e0b;
+      --ok: #22c55e;
+      --radius: 18px;
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    body[data-theme="light"] {
+      --bg: #eefaf8;
+      --bg-elev: #ffffff;
+      --surface: #e6f5f3;
+      --surface-2: #d6efec;
+      --accent: #0d9488;
+      --accent-2: #0f766e;
+      --accent-ink: #ffffff;
+      --text: #0b2426;
+      --muted: #476c6e;
+      --border: rgba(13, 148, 136, 0.24);
+      --shadow: 0 12px 28px rgba(15, 118, 110, 0.14);
+      background-image: radial-gradient(rgba(13, 148, 136, 0.16) 1px, transparent 1px);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--bg);
+      background-image: radial-gradient(rgba(45, 212, 191, 0.14) 1px, transparent 1px);
+      background-size: 22px 22px;
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button { cursor: pointer; border: none; background: none; }
+
+    .app-shell {
+      max-width: 480px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      padding: 14px 14px calc(92px + env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      backdrop-filter: blur(12px);
+      position: sticky;
+      top: 10px;
+      z-index: 20;
+    }
+    .topbar-left, .topbar-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 9px; }
+    .brand-logo {
+      width: 38px; height: 38px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent-2), var(--accent));
+      display: grid; place-items: center; flex-shrink: 0;
+      box-shadow: 0 4px 14px rgba(20, 184, 166, 0.35);
+    }
+    .brand-title { font-weight: 800; font-size: 15px; line-height: 1.1; }
+    .brand-status { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+    .dot-live { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-2); }
+
+    .pill-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 11px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border);
+      font-size: 12px; font-weight: 600; position: relative;
+      transition: transform 0.12s ease, border-color 0.15s ease;
+    }
+    .pill-btn:active { transform: scale(0.97); }
+    .pill-btn.accent {
+      background: var(--accent); color: var(--accent-ink); border-color: transparent;
+    }
+    .badge-count {
+      background: var(--danger); color: #fff; font-size: 10px; font-weight: 800;
+      padding: 1px 6px; border-radius: 999px; min-width: 18px; text-align: center;
+    }
+
+    /* Main Card */
+    .card {
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 22px 18px;
+      box-shadow: var(--shadow);
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .hero-icon {
+      width: 68px; height: 68px; margin: 0 auto; border-radius: 22px;
+      background: linear-gradient(145deg, rgba(45, 212, 191, 0.22), rgba(20, 184, 166, 0.08));
+      border: 1px solid var(--border);
+      display: grid; place-items: center;
+    }
+    .hero-title { text-align: center; margin: 0; font-size: 24px; font-weight: 800; }
+    .hero-sub { text-align: center; margin: 0; color: var(--muted); font-size: 13px; }
+
+    .primary-cta {
+      width: 100%; padding: 15px 18px; border-radius: 18px;
+      background: linear-gradient(135deg, var(--accent-2), var(--accent));
+      color: var(--accent-ink); font-size: 16px; font-weight: 800;
+      display: flex; align-items: center; justify-content: center; gap: 9px;
+      box-shadow: 0 8px 24px rgba(20, 184, 166, 0.3);
+    }
+
+    .filters-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .filter-btn {
+      padding: 11px 12px; border-radius: 14px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center; gap: 7px;
+      font-size: 13px; font-weight: 700;
+    }
+
+    .selected-interests {
+      display: flex; flex-wrap: wrap; gap: 6px; justify-content: center;
+    }
+    .chip {
+      padding: 5px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      background: rgba(45, 212, 191, 0.14); border: 1px solid var(--border);
+      color: var(--accent-2);
+    }
+
+    .legal-note {
+      text-align: center; font-size: 11px; color: var(--muted); line-height: 1.5;
+    }
+    .legal-note button { color: var(--accent-2); text-decoration: underline; font-size: 11px; }
+
+    .admin-strip {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 10px 12px; border-radius: 14px;
+      background: rgba(20, 184, 166, 0.08); border: 1px dashed var(--border);
+      font-size: 12px;
+    }
+
+    /* Role & Admin Badges */
+    .role-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 800;
+      background: rgba(45, 212, 191, 0.18); color: var(--accent-2); border: 1px solid var(--border);
+    }
+    .role-badge.admin {
+      background: rgba(245, 158, 11, 0.2); color: #b45309; border-color: rgba(245, 158, 11, 0.45);
+    }
+    body:not([data-theme="light"]) .role-badge.admin {
+      color: #fcd34d;
+    }
+
+    /* Bottom Dock */
+    .bottom-dock {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: calc(12px + env(safe-area-inset-bottom));
+      width: min(452px, calc(100% - 24px));
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 7px;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      backdrop-filter: blur(14px);
+      z-index: 25;
+      box-shadow: var(--shadow);
+    }
+    .dock-btn {
+      padding: 9px 8px; border-radius: 16px;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      font-size: 11px; font-weight: 700; color: var(--muted);
+    }
+    .dock-btn.active {
+      background: var(--accent); color: var(--accent-ink);
+    }
+
+    /* Full-screen Views (Random Chat & Direct Admin Chat) */
+    .fullscreen-view {
+      position: fixed; inset: 0; z-index: 60;
+      background: var(--bg);
+      background-image: radial-gradient(rgba(45, 212, 191, 0.12) 1px, transparent 1px);
+      background-size: 22px 22px;
+      display: none; flex-direction: column;
+      height: 100dvh; max-width: 540px; margin: 0 auto;
+      border-left: 1px solid var(--border); border-right: 1px solid var(--border);
+    }
+    body[data-theme="light"] .fullscreen-view {
+      background-image: radial-gradient(rgba(13, 148, 136, 0.16) 1px, transparent 1px);
+    }
+    .fullscreen-view.open { display: flex; }
+
+    .fs-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 12px 14px;
+      background: var(--bg-elev);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .fs-body {
+      flex: 1; overflow-y: auto; padding: 14px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .fs-footer {
+      display: flex; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+      background: var(--bg-elev);
+      border-top: 1px solid var(--border); flex-shrink: 0;
+    }
+    .chat-input {
+      flex: 1; padding: 12px 14px; border-radius: 14px;
+      background: var(--surface); border: 1px solid var(--border);
+      font-size: 14px; outline: none;
+    }
+    .send-btn {
+      padding: 0 18px; border-radius: 14px;
+      background: var(--accent); color: var(--accent-ink); font-weight: 800;
+    }
+
+    .msg {
+      max-width: 84%; padding: 10px 13px; border-radius: 16px;
+      font-size: 13px; line-height: 1.5; position: relative;
+      display: flex; flex-direction: column; gap: 5px;
+    }
+    .msg.me {
+      align-self: flex-start;
+      background: linear-gradient(135deg, var(--accent), #0d9488);
+      color: var(--accent-ink); font-weight: 600;
+    }
+    .msg.peer {
+      align-self: flex-end;
+      background: var(--surface-2); border: 1px solid var(--border);
+    }
+    .msg-meta {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      font-size: 10px; opacity: 0.8;
+    }
+    .report-link {
+      font-size: 10px; font-weight: 700; color: var(--danger); text-decoration: underline;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 80;
+      background: rgba(0, 0, 0, 0.72); backdrop-filter: blur(5px);
+      display: none; align-items: flex-end; justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-sheet {
+      width: 100%; max-width: 480px; max-height: 88dvh; overflow-y: auto;
+      background: var(--bg-elev); border: 1px solid var(--border);
+      border-radius: 24px 24px 0 0; padding: 18px 16px calc(22px + env(safe-area-inset-bottom));
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; }
+    .modal-title { margin: 0; font-size: 16px; font-weight: 800; }
+
+    .field, .select, .textarea {
+      width: 100%; padding: 11px 12px; border-radius: 12px;
+      background: var(--surface); border: 1px solid var(--border); font-size: 13px;
+    }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tab-btn {
+      padding: 7px 11px; border-radius: 10px; font-size: 12px; font-weight: 700;
+      background: var(--surface); border: 1px solid var(--border);
+    }
+    .tab-btn.active { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+
+    .list-item {
+      padding: 12px; border-radius: 14px;
+      background: var(--surface); border: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
+    .interests-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+    .interest-opt {
+      padding: 8px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      background: var(--surface); border: 1px solid var(--border);
+    }
+    .interest-opt.active { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+
+    .danger-btn {
+      padding: 7px 11px; border-radius: 10px; font-size: 11px; font-weight: 700;
+      background: rgba(239, 68, 68, 0.18); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+    .ok-btn {
+      padding: 7px 11px; border-radius: 10px; font-size: 11px; font-weight: 700;
+      background: rgba(34, 197, 94, 0.18); color: var(--ok); border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+
+    .toast {
+      position: fixed; top: 74px; left: 50%; transform: translateX(-50%);
+      z-index: 120; background: var(--surface-2); border: 1px solid var(--accent-2);
+      color: var(--text); padding: 9px 15px; border-radius: 999px;
+      font-size: 12px; font-weight: 700; display: none; box-shadow: var(--shadow);
+    }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+  <div class="toast" id="toast"></div>
+
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <div class="brand-logo" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#041314" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-title">Libya Chat</div>
+            <div class="brand-status">
+              <span class="dot-live"></span>
+              <span>20,640+ متصل</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button class="pill-btn" id="themeToggleBtn" type="button" title="تبديل الوضع النهاري/الداكن">
+          <span id="themeToggleLabel">نهاري</span>
+        </button>
+        <button class="pill-btn" id="openAdminChatHeaderBtn" type="button">
+          <span>المحادثة مع الأدمن</span>
+          <span class="badge-count" id="adminUnreadHeader" style="display:none;">0</span>
+        </button>
+        <button class="pill-btn" id="openAccountBtn" type="button">
+          <span id="accountBtnLabel">الحساب</span>
+          <span class="badge-count" id="reportsBadgeHeader" style="display:none;">0</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Hero Card -->
+    <main class="card">
+      <div class="hero-icon" aria-hidden="true">
+        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#2dd4bf" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+        </svg>
+      </div>
+      <h1 class="hero-title">تحدّث مع شخص جديد.</h1>
+      <p class="hero-sub">دردشة مجهولة ومجانية في ليبيا — اختر وضعك وابدأ فوراً.</p>
+
+      <button class="primary-cta" id="startChatBtn" type="button">
+        <span>ابدأ الدردشة</span>
+      </button>
+
+      <div class="filters-row">
+        <button class="filter-btn" id="regionBtn" type="button">
+          <span>المنطقة:</span>
+          <span id="regionLabel">ليبيا</span>
+        </button>
+        <button class="filter-btn" id="interestsBtn" type="button">
+          <span>الاهتمامات</span>
+          <span id="interestsCount">(3)</span>
+        </button>
+      </div>
+
+      <div class="selected-interests" id="selectedInterestsChips"></div>
+
+      <div class="admin-strip">
+        <div id="sessionSummary">الوضع الحالي: مجهول</div>
+        <button class="pill-btn" id="quickAdminChatBtn" type="button">المحادثة مع الأدمن</button>
+      </div>
+
+      <div class="legal-note">
+        للبالغين فقط (+18). بالضغط على «ابدأ الدردشة» تؤكد موافقتك على
+        <button type="button" data-legal="terms">شروط الاستخدام</button> و
+        <button type="button" data-legal="privacy">سياسة الخصوصية</button>.
+      </div>
+    </main>
+  </div>
+
+  <!-- Bottom Dock -->
+  <nav class="bottom-dock" aria-label="التنقل السفلي">
+    <button class="dock-btn" id="dockFriends" type="button">
+      <span>الأصدقاء</span>
+    </button>
+    <button class="dock-btn active" id="dockChat" type="button">
+      <span>دردشة</span>
+    </button>
+    <button class="dock-btn" id="dockProfile" type="button">
+      <span>الملف الشخصي</span>
+    </button>
+  </nav>
+
+  <!-- Full-Screen Random Chat -->
+  <section class="fullscreen-view" id="chatScreen" aria-label="غرفة الدردشة">
+    <div class="fs-header">
+      <div class="row" style="gap:6px;">
+        <button class="pill-btn" id="exitChatBtn" type="button">إنهاء</button>
+        <button class="pill-btn" id="nextPeerBtn" type="button">التالي</button>
+      </div>
+      <div style="text-align:center;">
+        <div class="row" style="justify-content:center; gap:6px;">
+          <strong id="peerName">مجهول</strong>
+          <button class="pill-btn" id="addFriendBtn" type="button" style="padding:2px 9px; font-size:11px;">إضافة</button>
+          <span id="peerBadges"></span>
+          <button class="report-link" id="headerReportBtn" type="button" style="text-decoration:none; padding:2px 8px; border-radius:999px; background:rgba(239,68,68,0.16); border:1px solid rgba(239,68,68,0.35);">إبلاغ</button>
+        </div>
+        <div style="font-size:11px; color:var(--muted);" id="chatStatus">جاري البحث عن شخص...</div>
+      </div>
+      <button class="pill-btn" id="peerRoleBtn" type="button" style="display:none;">إعطاء رول</button>
+    </div>
+
+    <div class="fs-body" id="chatMessages"></div>
+
+    <form class="fs-footer" id="chatForm">
+      <input class="chat-input" id="chatInput" type="text" placeholder="اكتب رسالتك..." autocomplete="off" />
+      <button class="send-btn" type="submit">إرسال</button>
+    </form>
+  </section>
+
+  <!-- Full-Screen Direct Admin Chat / Inbox -->
+  <section class="fullscreen-view" id="adminChatScreen" aria-label="المحادثة مع الأدمن">
+    <div class="fs-header">
+      <button class="pill-btn" id="closeAdminChatBtn" type="button">رجوع</button>
+      <div style="text-align:center;">
+        <div class="row" style="justify-content:center; gap:5px;">
+          <strong>المحادثة مع الأدمن</strong>
+          <span class="role-badge admin">أدمن</span>
+        </div>
+        <div style="font-size:11px; color:var(--muted);" id="adminChatSubtitle">تواصل مباشر مع إدارة Libya Chat</div>
+      </div>
+      <button class="pill-btn" id="toggleInboxBtn" type="button" style="display:none;">صندوق الوارد</button>
+    </div>
+
+    <div class="fs-body" id="adminThreadBody"></div>
+
+    <form class="fs-footer" id="adminChatForm">
+      <input class="chat-input" id="adminChatInput" type="text" placeholder="اكتب رسالتك للأدمن..." autocomplete="off" />
+      <button class="send-btn" type="submit">إرسال</button>
+    </form>
+  </section>
+
+  <!-- Modal Backdrop -->
+  <div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet" id="modalSheet"></div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'libya_chat_v1';
+      const API_BASE = (
+        window.LIBYA_CHAT_API ||
+        (window.location.protocol.startsWith('http') ? window.location.origin : '')
+      ).replace(/\/+$/, '');
+      const ADMIN_CODE = 'AHMEDREEM38';
+      const ROLES = ['VIP', 'مشرف', 'موثق', 'عضو مميز'];
+      const REGIONS = ['ليبيا', 'طرابلس', 'بنغازي', 'مصراتة', 'سبها', 'الزاوية', 'أفريقيا'];
+      const ALL_INTERESTS = [
+        'فلسفة', 'حب', '+18', 'تعارف', 'أصدقاء',
+        'كتب', 'موسيقى', 'ألعاب', 'أفلام ومسلسلات'
+      ];
+
+      const defaultState = {
+        theme: 'dark', // 'dark' | 'light'
+        mode: 'guest', // 'guest' | 'account'
+        accountEmail: '',
+        accountName: 'مجهول',
+        isAdmin: false,
+        region: 'ليبيا',
+        interests: ['أصدقاء', 'ألعاب', 'موسيقى'],
+        rolesByPeer: {
+          peer_1: 'VIP',
+          peer_2: '',
+          peer_3: 'موثق'
+        },
+        friends: [],
+        reports: [],
+        adminThreads: {
+          guest_default: [
+            { id: 'w1', from: 'admin', text: 'أهلاً بك في Libya Chat، اكتب رسالتك هنا وسيرد عليك الأدمن.', time: nowTime() }
+          ]
+        },
+        activeAdminThreadId: 'guest_default',
+        unreadForUser: 0,
+        inboxOpen: false
+      };
+
+      function nowTime() {
+        return new Date().toLocaleTimeString('ar-LY', { hour: '2-digit', minute: '2-digit' });
+      }
+
+      function cloneDefault() {
+        return JSON.parse(JSON.stringify(defaultState));
+      }
+
+      function loadState() {
+        try {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          if (!raw) return cloneDefault();
+          return Object.assign(cloneDefault(), JSON.parse(raw));
+        } catch {
+          return cloneDefault();
+        }
+      }
+
+      let state = loadState();
+      let serverOnline = false;
+      let syncTimer = null;
+
+      async function apiFetch(path, options = {}) {
+        if (!API_BASE) {
+          serverOnline = false;
+          return null;
+        }
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 5000);
+        try {
+          const res = await fetch(`${API_BASE}${path}`, {
+            ...options,
+            headers: {
+              'Content-Type': 'application/json',
+              ...(options.headers || {})
+            },
+            signal: controller.signal
+          });
+          clearTimeout(timeout);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          serverOnline = true;
+          return await res.json();
+        } catch {
+          clearTimeout(timeout);
+          serverOnline = false;
+          return null;
+        }
+      }
+
+      async function pushStateToServer() {
+        const uid = getCurrentUserId();
+        await apiFetch('/api/state', {
+          method: 'POST',
+          body: JSON.stringify({
+            userId: uid,
+            isAdmin: !!state.isAdmin,
+            region: state.region,
+            interests: state.interests,
+            friends: state.friends,
+            rolesByPeer: state.rolesByPeer,
+            reports: state.reports,
+            adminThreads: state.adminThreads
+          })
+        });
+      }
+
+      async function syncFromServer() {
+        const uid = getCurrentUserId();
+        const remote = await apiFetch(`/api/state?userId=${encodeURIComponent(uid)}`);
+        if (!remote || typeof remote !== 'object') return;
+        let changed = false;
+        if (Array.isArray(remote.friends)) { state.friends = remote.friends; changed = true; }
+        if (remote.rolesByPeer && typeof remote.rolesByPeer === 'object') {
+          state.rolesByPeer = Object.assign({}, state.rolesByPeer, remote.rolesByPeer);
+          changed = true;
+        }
+        if (Array.isArray(remote.reports)) { state.reports = remote.reports; changed = true; }
+        if (remote.adminThreads && typeof remote.adminThreads === 'object') {
+          state.adminThreads = Object.assign({}, state.adminThreads, remote.adminThreads);
+          changed = true;
+        }
+        if (typeof remote.unreadForUser === 'number') {
+          state.unreadForUser = remote.unreadForUser;
+          changed = true;
+        }
+        if (changed) {
+          try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+          renderShell();
+          if (document.getElementById('adminChatScreen').classList.contains('open')) {
+            renderAdminChat();
+          }
+        }
+      }
+
+      function saveState() {
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch {}
+        renderShell();
+        clearTimeout(syncTimer);
+        syncTimer = setTimeout(() => { pushStateToServer(); }, 400);
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.remove('show'), 2400);
+      }
+
+      function getCurrentUserId() {
+        return state.mode === 'account' && state.accountEmail
+          ? 'acc_' + state.accountEmail.toLowerCase()
+          : 'guest_default';
+      }
+
+      function getPeerRole(peerId) {
+        return (state.rolesByPeer && state.rolesByPeer[peerId]) || '';
+      }
+
+      function renderShell() {
+        document.getElementById('regionLabel').textContent = state.region;
+        document.getElementById('interestsCount').textContent = '(' + state.interests.length + ')';
+
+        const chips = document.getElementById('selectedInterestsChips');
+        chips.innerHTML = state.interests.map(i => `<span class="chip">${escapeHtml(i)}</span>`).join('');
+
+        const modeText = state.mode === 'account'
+          ? `حساب: ${state.accountName || 'مجهول'}`
+          : 'الوضع الحالي: مجهول';
+        document.getElementById('sessionSummary').innerHTML =
+          `${escapeHtml(modeText)} ${state.isAdmin ? '<span class="role-badge admin">أدمن</span>' : ''}`;
+
+        document.getElementById('accountBtnLabel').textContent =
+          state.mode === 'account' ? 'مجهول (حساب)' : 'الحساب';
+
+        const pendingReports = state.reports.filter(r => r.status === 'pending').length;
+        const repBadge = document.getElementById('reportsBadgeHeader');
+        if (state.isAdmin && pendingReports > 0) {
+          repBadge.style.display = 'inline-block';
+          repBadge.textContent = String(pendingReports);
+        } else {
+          repBadge.style.display = 'none';
+        }
+
+        const unreadHeader = document.getElementById('adminUnreadHeader');
+        if (state.unreadForUser > 0) {
+          unreadHeader.style.display = 'inline-block';
+          unreadHeader.textContent = String(state.unreadForUser);
+        } else {
+          unreadHeader.style.display = 'none';
+        }
+
+        const inboxBtn = document.getElementById('toggleInboxBtn');
+        inboxBtn.style.display = state.isAdmin ? 'inline-flex' : 'none';
+        inboxBtn.textContent = state.inboxOpen ? 'محادثتي' : 'صندوق الوارد';
+
+        const theme = state.theme === 'light' ? 'light' : 'dark';
+        document.body.setAttribute('data-theme', theme);
+        const themeBtnLabel = document.getElementById('themeToggleLabel');
+        if (themeBtnLabel) themeBtnLabel.textContent = theme === 'light' ? 'داكن' : 'نهاري';
+      }
+
+      function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, m => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[m]));
+      }
+
+      // Random Chat Logic
+      let currentPeer = null;
+      let matchTimer = null;
+
+      function startRandomChat(fixedPeer) {
+        clearTimeout(matchTimer);
+        const screen = document.getElementById('chatScreen');
+        const msgBox = document.getElementById('chatMessages');
+        screen.classList.add('open');
+        msgBox.innerHTML = '';
+
+        roomId = null;
+        currentPeer = fixedPeer || null;
+
+        document.getElementById('peerName').textContent = 'مجهول';
+        document.getElementById('chatStatus').textContent = `نبحث لك عن شخص في ${state.region}...`;
+        const peerRoleBtn = document.getElementById('peerRoleBtn');
+        peerRoleBtn.style.display = state.isAdmin ? 'inline-flex' : 'none';
+        peerRoleBtn.hidden = !state.isAdmin;
+        updatePeerBadges();
+
+        matchTimer = setTimeout(() => {
+          joinMatchmaking();
+        }, 300);
+      }
+
+      function isFriend(peerId) {
+        return !!(peerId && state.friends.some(f => f.id === peerId));
+      }
+
+      function updateAddFriendBtn() {
+        const btn = document.getElementById('addFriendBtn');
+        if (!btn) return;
+        if (!currentPeer || !currentPeer.id) {
+          btn.textContent = 'إضافة';
+          btn.classList.remove('accent');
+          return;
+        }
+        const added = isFriend(currentPeer.id);
+        btn.textContent = added ? 'مضاف' : 'إضافة';
+        btn.classList.toggle('accent', added);
+      }
+
+      function updatePeerBadges() {
+        const el = document.getElementById('peerBadges');
+        if (!currentPeer) return (el.innerHTML = '');
+        const role = getPeerRole(currentPeer.id);
+        el.innerHTML = role ? `<span class="role-badge">${escapeHtml(role)}</span>` : '';
+        updateAddFriendBtn();
+      }
+
+      let lastPeerMessageText = '';
+
+      function appendChatMessage(msg) {
+        const box = document.getElementById('chatMessages');
+        const div = document.createElement('div');
+        div.className = 'msg ' + (msg.sender === 'me' ? 'me' : 'peer');
+        if (msg.sender === 'peer') {
+          lastPeerMessageText = msg.text;
+        }
+        div.innerHTML = `<div>${escapeHtml(msg.text)}</div>`;
+        box.appendChild(div);
+        box.scrollTop = box.scrollHeight;
+      }
+
+      document.getElementById('startChatBtn').addEventListener('click', () => startRandomChat(null));
+      document.getElementById('nextPeerBtn').addEventListener('click', () => startRandomChat(null));
+      document.getElementById('exitChatBtn').addEventListener('click', () => {
+        clearTimeout(matchTimer);
+        if (roomId) {
+          apiFetch('/api/match/leave', {
+            method: 'POST',
+            body: JSON.stringify({ roomId, userId: getCurrentUserId() })
+          });
+        }
+        roomId = null;
+        document.getElementById('chatScreen').classList.remove('open');
+      });
+
+      document.getElementById('chatForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('chatInput');
+        const text = input.value.trim();
+        if (!text) return;
+        input.value = '';
+        appendChatMessage({ id: 'm_' + Date.now(), sender: 'me', text, time: nowTime() });
+        apiFetch('/api/chat/message', {
+          method: 'POST',
+          body: JSON.stringify({
+            roomId,
+            fromUserId: getCurrentUserId(),
+            peerId: currentPeer ? currentPeer.id : null,
+            region: state.region,
+            text
+          })
+        });
+
+
+      });
+
+      document.getElementById('headerReportBtn').addEventListener('click', () => {
+        const peerId = currentPeer ? currentPeer.id : 'peer_rand';
+        openReportModal(peerId, lastPeerMessageText || 'إبلاغ عام عن الطرف الآخر');
+      });
+
+      document.getElementById('addFriendBtn').addEventListener('click', () => {
+        if (!currentPeer) return;
+        if (!currentPeer.id) currentPeer.id = 'peer_' + Date.now();
+        const idx = state.friends.findIndex(f => f.id === currentPeer.id);
+        if (idx >= 0) {
+          state.friends.splice(idx, 1);
+          saveState();
+          updateAddFriendBtn();
+          showToast('تمت إزالة الصديق');
+          return;
+        }
+        state.friends.unshift({
+          id: currentPeer.id,
+          name: 'مجهول',
+          city: currentPeer.city || state.region,
+          online: true
+        });
+        saveState();
+        updateAddFriendBtn();
+        showToast('تمت إضافة الصديق');
+      });
+
+      document.getElementById('peerRoleBtn').addEventListener('click', () => {
+        if (!state.isAdmin || !currentPeer) return;
+        openRoleModal(currentPeer.id, 'مجهول');
+      });
+
+      // Direct Admin Chat
+      function openAdminChat() {
+        state.unreadForUser = 0;
+        saveState();
+        document.getElementById('adminChatScreen').classList.add('open');
+        renderAdminChat();
+      }
+
+      function renderAdminChat() {
+        const body = document.getElementById('adminThreadBody');
+        const sub = document.getElementById('adminChatSubtitle');
+
+        if (state.isAdmin && state.inboxOpen) {
+          sub.textContent = 'صندوق وارد رسائل المستخدمين';
+          const keys = Object.keys(state.adminThreads);
+          body.innerHTML = keys.map(tid => {
+            const msgs = state.adminThreads[tid] || [];
+            const last = msgs[msgs.length - 1];
+            const active = tid === state.activeAdminThreadId;
+            return `
+              <div class="list-item" style="${active ? 'border-color:var(--accent-2);' : ''}">
+                <div class="row">
+                  <strong>مجهول (${escapeHtml(tid)})</strong>
+                  <button class="pill-btn" type="button" data-select-thread="${escapeHtml(tid)}">فتح المحادثة</button>
+                </div>
+                <div style="font-size:12px; color:var(--muted);">${escapeHtml(last ? last.text : 'لا توجد رسائل')}</div>
+              </div>
+            `;
+          }).join('');
+          return;
+        }
+
+        const tid = state.isAdmin ? state.activeAdminThreadId : getCurrentUserId();
+        if (!state.adminThreads[tid]) state.adminThreads[tid] = [];
+        sub.textContent = state.isAdmin ? `رد على: مجهول (${tid})` : 'تواصل مباشر مع إدارة Libya Chat';
+
+        const msgs = state.adminThreads[tid];
+        if (!msgs.length) {
+          body.innerHTML = '<div style="text-align:center; color:var(--muted); font-size:13px;">ابدأ المحادثة مع الأدمن الآن.</div>';
+          return;
+        }
+
+        body.innerHTML = msgs.map(m => {
+          const isMe = state.isAdmin ? m.from === 'admin' : m.from === 'user';
+          return `
+            <div class="msg ${isMe ? 'me' : 'peer'}">
+              <div class="msg-meta">
+                <span>${m.from === 'admin' ? 'الأدمن <span class="role-badge admin">أدمن</span>' : 'مجهول'}</span>
+                <span>${escapeHtml(m.time)}</span>
+              </div>
+              <div>${escapeHtml(m.text)}</div>
+            </div>
+          `;
+        }).join('');
+        body.scrollTop = body.scrollHeight;
+      }
+
+      document.getElementById('openAdminChatHeaderBtn').addEventListener('click', openAdminChat);
+      document.getElementById('quickAdminChatBtn').addEventListener('click', openAdminChat);
+      document.getElementById('closeAdminChatBtn').addEventListener('click', () => {
+        document.getElementById('adminChatScreen').classList.remove('open');
+      });
+      document.getElementById('toggleInboxBtn').addEventListener('click', () => {
+        state.inboxOpen = !state.inboxOpen;
+        saveState();
+        renderAdminChat();
+      });
+      document.getElementById('adminThreadBody').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-select-thread]');
+        if (!btn) return;
+        state.activeAdminThreadId = btn.dataset.selectThread;
+        state.inboxOpen = false;
+        saveState();
+        renderAdminChat();
+      });
+      document.getElementById('adminChatForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('adminChatInput');
+        const text = input.value.trim();
+        if (!text) return;
+        input.value = '';
+        const tid = state.isAdmin ? state.activeAdminThreadId : getCurrentUserId();
+        if (!state.adminThreads[tid]) state.adminThreads[tid] = [];
+        state.adminThreads[tid].push({
+          id: 'a_' + Date.now(),
+          from: state.isAdmin ? 'admin' : 'user',
+          text,
+          time: nowTime()
+        });
+        if (!state.isAdmin) {
+          state.inboxOpen = true;
+        }
+        apiFetch('/api/admin-chat/message', {
+          method: 'POST',
+          body: JSON.stringify({
+            threadId: tid,
+            from: state.isAdmin ? 'admin' : 'user',
+            text
+          })
+        });
+        saveState();
+        renderAdminChat();
+        showToast('تم إرسال الرسالة');
+      });
+
+      // Modals
+      const backdrop = document.getElementById('modalBackdrop');
+      const sheet = document.getElementById('modalSheet');
+      function openModal(html) {
+        sheet.innerHTML = html;
+        backdrop.classList.add('open');
+      }
+      function closeModal() {
+        backdrop.classList.remove('open');
+      }
+      backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop) closeModal();
+      });
+
+      function openAccountModal(initialTab = 'account') {
+        const pendingCount = state.reports.filter(r => r.status === 'pending').length;
+        openModal(`
+          <div class="modal-head">
+            <h2 class="modal-title">الحساب والوضع</h2>
+            <button class="pill-btn" type="button" id="closeModalBtn">إغلاق</button>
+          </div>
+          <div class="tabs">
+            <button class="tab-btn ${initialTab === 'account' ? 'active' : ''}" data-tab="account">الدخول / مجهول</button>
+            <button class="tab-btn ${initialTab === 'admin' ? 'active' : ''}" data-tab="admin">كود الأدمن</button>
+            ${state.isAdmin ? `<button class="tab-btn ${initialTab === 'reports' ? 'active' : ''}" data-tab="reports">البلاغات (${pendingCount})</button>` : ''}
+          </div>
+          <div id="modalTabBody"></div>
+        `);
+        document.getElementById('closeModalBtn').onclick = closeModal;
+
+        const renderTab = (tab) => {
+          sheet.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+          const body = document.getElementById('modalTabBody');
+          if (tab === 'account') {
+            body.innerHTML = `
+              <div class="list-item">
+                <div><strong>الوضع الحالي:</strong> ${state.mode === 'account' ? 'حساب مسجل (يظهر كمجهول)' : 'بدون تسجيل دخول (مجهول)'}</div>
+                <button class="pill-btn accent" type="button" id="stayGuestBtn">الاستمرار كمجهول بدون حساب</button>
+              </div>
+              <form id="loginForm" class="list-item">
+                <strong>تسجيل الدخول / فتح حساب</strong>
+                <input class="field" type="email" id="accEmail" placeholder="البريد الإلكتروني" value="${escapeHtml(state.accountEmail)}" required />
+                <button class="pill-btn accent" type="submit">حفظ والدخول</button>
+              </form>
+            `;
+            document.getElementById('stayGuestBtn').onclick = () => {
+              state.mode = 'guest';
+              saveState();
+              showToast('تم التفعيل: وضع مجهول');
+              closeModal();
+            };
+            document.getElementById('loginForm').onsubmit = (ev) => {
+              ev.preventDefault();
+              state.accountEmail = document.getElementById('accEmail').value.trim();
+              state.accountName = 'مجهول';
+              state.mode = 'account';
+              saveState();
+              showToast('تم تسجيل الدخول');
+              closeModal();
+            };
+          } else if (tab === 'admin') {
+            body.innerHTML = `
+              <div class="list-item">
+                <div><strong>حالة الأدمن:</strong> ${state.isAdmin ? 'مفعّل' : 'غير مفعّل'}</div>
+                <input class="field" type="text" id="adminCodeInput" placeholder="أدخل كود الأدمن (مثال: AHMEDREEM38)" />
+                <div class="row">
+                  <button class="pill-btn accent" type="button" id="activateAdminBtn">تفعيل الأدمن</button>
+                  ${state.isAdmin ? '<button class="danger-btn" type="button" id="revokeAdminBtn">إلغاء الأدمن</button>' : ''}
+                </div>
+              </div>
+            `;
+            document.getElementById('activateAdminBtn').onclick = () => {
+              const code = document.getElementById('adminCodeInput').value.trim();
+              if (code === ADMIN_CODE) {
+                state.isAdmin = true;
+                saveState();
+                showToast('تم تفعيل صلاحيات الأدمن');
+                closeModal();
+              } else {
+                showToast('كود غير صحيح');
+              }
+            };
+            const rev = document.getElementById('revokeAdminBtn');
+            if (rev) rev.onclick = () => {
+              state.isAdmin = false;
+              state.inboxOpen = false;
+              const prb = document.getElementById('peerRoleBtn');
+              if (prb) { prb.style.display = 'none'; prb.hidden = true; }
+              saveState();
+              showToast('تم إلغاء صلاحيات الأدمن');
+              closeModal();
+            };
+          } else if (tab === 'reports') {
+            if (!state.reports.length) {
+              body.innerHTML = '<div style="color:var(--muted); font-size:13px;">لا توجد بلاغات حالياً.</div>';
+              return;
+            }
+            body.innerHTML = state.reports.map(r => `
+              <div class="list-item">
+                <div class="row">
+                  <strong>بلاغ على رسالة — مجهول</strong>
+                  <span class="role-badge">${r.status === 'reviewed' ? 'تمت المراجعة' : 'قيد الانتظار'}</span>
+                </div>
+                <div style="font-size:12px;">السبب: ${escapeHtml(r.reason)}</div>
+                <div style="font-size:12px; color:var(--muted);">النص: ${escapeHtml(r.text)}</div>
+                <div class="row">
+                  <button class="ok-btn" type="button" data-rep-ok="${r.id}">تمت المراجعة</button>
+                  <button class="danger-btn" type="button" data-rep-del="${r.id}">حذف</button>
+                </div>
+              </div>
+            `).join('');
+            body.querySelectorAll('[data-rep-ok]').forEach(btn => {
+              btn.onclick = () => {
+                const rep = state.reports.find(x => x.id === btn.dataset.repOk);
+                if (rep) rep.status = 'reviewed';
+                saveState();
+                renderTab('reports');
+              };
+            });
+            body.querySelectorAll('[data-rep-del]').forEach(btn => {
+              btn.onclick = () => {
+                state.reports = state.reports.filter(x => x.id !== btn.dataset.repDel);
+                saveState();
+                renderTab('reports');
+              };
+            });
+          }
+        };
+
+        sheet.querySelectorAll('.tab-btn').forEach(b => b.onclick = () => renderTab(b.dataset.tab));
+        renderTab(initialTab);
+      }
+
+      function openReportModal(msgId, msgText) {
+        openModal(`
+          <div class="modal-head">
+            <h2 class="modal-title">إبلاغ عن رسالة</h2>
+            <button class="pill-btn" type="button" id="closeModalBtn">إغلاق</button>
+          </div>
+          <div style="font-size:12px; color:var(--muted);">الرسالة: ${escapeHtml(msgText)}</div>
+          <select class="select" id="reportReason">
+            <option value="إساءة أو مضايقة">إساءة أو مضايقة</option>
+            <option value="سبام أو روابط">سبام أو روابط</option>
+            <option value="محتوى غير لائق">محتوى غير لائق</option>
+          </select>
+          <textarea class="textarea" id="reportNote" rows="2" placeholder="تفاصيل إضافية (اختياري)"></textarea>
+          <button class="pill-btn accent" type="button" id="submitReportBtn">إرسال البلاغ للأدمن</button>
+        `);
+        document.getElementById('closeModalBtn').onclick = closeModal;
+        document.getElementById('submitReportBtn').onclick = () => {
+          state.reports.unshift({
+            id: 'rep_' + Date.now(),
+            msgId,
+            text: msgText,
+            reason: document.getElementById('reportReason').value,
+            note: document.getElementById('reportNote').value.trim(),
+            time: nowTime(),
+            status: 'pending'
+          });
+          const latestRep = state.reports[0];
+          if (latestRep) {
+            apiFetch('/api/reports', {
+              method: 'POST',
+              body: JSON.stringify({ reporterId: getCurrentUserId(), report: latestRep })
+            });
+          }
+          saveState();
+          showToast('تم إرسال البلاغ للأدمن');
+          closeModal();
+        };
+      }
+
+      function openRoleModal(peerId, label) {
+        const current = getPeerRole(peerId);
+        const isCustom = current && !ROLES.includes(current);
+        openModal(`
+          <div class="modal-head">
+            <h2 class="modal-title">إعطاء رول — ${escapeHtml(label)}</h2>
+            <button class="pill-btn" type="button" id="closeModalBtn">إغلاق</button>
+          </div>
+          <div class="interests-grid">
+            ${ROLES.map(r => `<button class="interest-opt ${current === r ? 'active' : ''}" type="button" data-role="${r}">${r}</button>`).join('')}
+          </div>
+          <div class="list-item">
+            <strong>رول مخصص</strong>
+            <div class="row">
+              <input class="field" style="flex:1; min-width:160px;" type="text" id="customRoleInput" placeholder="اكتب اسم الرول اللي تبيه..." value="${isCustom ? escapeHtml(current) : ''}" />
+              <button class="pill-btn accent" type="button" id="applyCustomRoleBtn">حفظ الرول</button>
+            </div>
+          </div>
+          <button class="danger-btn" type="button" id="clearRoleBtn">إزالة الرول</button>
+        `);
+        document.getElementById('closeModalBtn').onclick = closeModal;
+        sheet.querySelectorAll('[data-role]').forEach(btn => {
+          btn.onclick = () => {
+            state.rolesByPeer[peerId] = btn.dataset.role;
+            saveState();
+            updatePeerBadges();
+            showToast(`تم إعطاء رول ${btn.dataset.role}`);
+            closeModal();
+          };
+        });
+        document.getElementById('applyCustomRoleBtn').onclick = () => {
+          const custom = document.getElementById('customRoleInput').value.trim();
+          if (!custom) {
+            showToast('اكتب اسم الرول أولاً');
+            return;
+          }
+          state.rolesByPeer[peerId] = custom.slice(0, 24);
+          saveState();
+          updatePeerBadges();
+          showToast(`تم إعطاء رول ${state.rolesByPeer[peerId]}`);
+          closeModal();
+        };
+        document.getElementById('clearRoleBtn').onclick = () => {
+          state.rolesByPeer[peerId] = '';
+          saveState();
+          updatePeerBadges();
+          showToast('تمت إزالة الرول');
+          closeModal();
+        };
+      }
+
+      document.getElementById('themeToggleBtn').addEventListener('click', () => {
+        state.theme = state.theme === 'light' ? 'dark' : 'light';
+        saveState();
+        showToast(state.theme === 'light' ? 'تم تفعيل الوضع النهاري' : 'تم تفعيل الوضع الداكن');
+      });
+
+      document.getElementById('openAccountBtn').addEventListener('click', () => openAccountModal('account'));
+
+      document.getElementById('regionBtn').addEventListener('click', () => {
+        openModal(`
+          <div class="modal-head">
+            <h2 class="modal-title">اختر المنطقة</h2>
+            <button class="pill-btn" type="button" id="closeModalBtn">إغلاق</button>
+          </div>
+          <div class="interests-grid">
+            ${REGIONS.map(r => `<button class="interest-opt ${state.region === r ? 'active' : ''}" type="button" data-reg="${r}">${r}</button>`).join('')}
+          </div>
+        `);
+        document.getElementById('closeModalBtn').onclick = closeModal;
+        sheet.querySelectorAll('[data-reg]').forEach(btn => {
+          btn.onclick = () => {
+            state.region = btn.dataset.reg;
+            saveState();
+            closeModal();
+          };
+        });
+      });
+
+      document.getElementById('interestsBtn').addEventListener('click', () => {
+        openModal(`
+          <div class="modal-head">
+            <h2 class="modal-title">الاهتمامات</h2>
+            <button class="pill-btn" type="button" id="closeModalBtn">حفظ</button>
+          </div>
+          <div class="interests-grid">
+            ${ALL_INTERESTS.map(i => `<button class="interest-opt ${state.interests.includes(i) ? 'active' : ''}" type="button" data-int="${i}">${i}</button>`).join('')}
+          </div>
+        `);
+        document.getElementById('closeModalBtn').onclick = closeModal;
+        sheet.querySelectorAll('[data-int]').forEach(btn => {
+          btn.onclick = () => {
+            const val = btn.dataset.int;
+            if (state.interests.includes(val)) {
+              state.interests = state.interests.filter(x => x !== val);
+            } else {
+              state.interests.push(val);
+            }
+            btn.classList.toggle('active');
+            saveState();
+          };
+        });
+      });
+
+      document.querySelectorAll('[data-legal]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const isTerms = btn.dataset.legal === 'terms';
+          openModal(`
+            <div class="modal-head">
+              <h2 class="modal-title">${isTerms ? 'شروط الاستخدام' : 'سياسة الخصوصية'}</h2>
+              <button class="pill-btn" type="button" id="closeModalBtn">إغلاق</button>
+            </div>
+            <p style="font-size:13px; color:var(--muted); line-height:1.6;">
+              ${isTerms
+                ? 'المنصة مخصصة للبالغين (+18). يُمنع السبام أو الإساءة أو نشر روابط ضارة، ويمكن الإبلاغ عن أي رسالة مباشرة للأدمن.'
+                : 'تظهر الحسابات كمجهول، وتُحفظ الإعدادات والبلاغات والمحادثات محلياً في المتصفح (localStorage) في هذه النسخة التجريبية.'}
+            </p>
+          `);
+          document.getElementById('closeModalBtn').onclick = closeModal;
+        });
+      });
+
+      // Dock navigation
+      const dockBtns = ['dockFriends', 'dockChat', 'dockProfile'];
+      function setDock(id) {
+        dockBtns.forEach(d => document.getElementById(d).classList.toggle('active', d === id));
+      }
+      document.getElementById('dockChat').addEventListener('click', () => setDock('dockChat'));
+      document.getElementById('dockFriends').addEventListener('click', () => {
+        setDock('dockFriends');
+        openModal(`
+          <div class="modal-head">
+            <h2 class="modal-title">الأصدقاء</h2>
+            <button class="pill-btn" type="button" id="closeModalBtn">إغلاق</button>
+          </div>
+          ${state.friends.length ? state.friends.map(f => {
+            const role = getPeerRole(f.id);
+            return `
+              <div class="list-item">
+                <div class="row">
+                  <div>
+                    <strong>مجهول</strong>
+                    ${role ? `<span class="role-badge">${escapeHtml(role)}</span>` : ''}
+                    <div style="font-size:11px; color:var(--muted);">${escapeHtml(f.city)} • ${f.online ? 'متصل' : 'غير متصل'}</div>
+                  </div>
+                  <div class="row">
+                    ${state.isAdmin ? `<button class="pill-btn" type="button" data-role-peer="${f.id}">رول</button>` : ''}
+                    <button class="pill-btn accent" type="button" data-chat-peer="${f.id}">دردشة</button>
+                    <button class="danger-btn" type="button" data-remove-friend="${f.id}">حذف</button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('') : '<div style="color:var(--muted); font-size:13px;">لا يوجد أصدقاء مضافون حالياً.</div>'}
+        `);
+        document.getElementById('closeModalBtn').onclick = closeModal;
+        sheet.querySelectorAll('[data-chat-peer]').forEach(btn => {
+          btn.onclick = () => {
+            const peer = state.friends.find(x => x.id === btn.dataset.chatPeer);
+            closeModal();
+            startRandomChat(peer);
+          };
+        });
+        sheet.querySelectorAll('[data-role-peer]').forEach(btn => {
+          btn.onclick = () => {
+            closeModal();
+            openRoleModal(btn.dataset.rolePeer, 'مجهول');
+          };
+        });
+        sheet.querySelectorAll('[data-remove-friend]').forEach(btn => {
+          btn.onclick = () => {
+            state.friends = state.friends.filter(x => x.id !== btn.dataset.removeFriend);
+            saveState();
+            updateAddFriendBtn();
+            showToast('تم حذف الصديق');
+            document.getElementById('dockFriends').click();
+          };
+        });
+      });
+
+      document.getElementById('dockProfile').addEventListener('click', () => {
+        setDock('dockProfile');
+        openModal(`
+          <div class="modal-head">
+            <h2 class="modal-title">الملف الشخصي</h2>
+            <button class="pill-btn" type="button" id="closeModalBtn">إغلاق</button>
+          </div>
+          <div class="list-item">
+            <div class="row">
+              <strong>مجهول</strong>
+              ${state.isAdmin ? '<span class="role-badge admin">أدمن</span>' : ''}
+            </div>
+            <div style="font-size:12px; color:var(--muted);">الوضع: ${state.mode === 'account' ? 'حساب مسجل' : 'مجهول بدون حساب'}</div>
+            <div class="row">
+              <span style="font-size:12px;">المظهر: ${state.theme === 'light' ? 'نهاري (فاتح)' : 'داكن'}</span>
+              <button class="pill-btn" type="button" id="profThemeBtn">${state.theme === 'light' ? 'تبديل للداكن' : 'تبديل للنهاري'}</button>
+            </div>
+            <div class="row">
+              <button class="pill-btn" type="button" id="profAccountBtn">إدارة الحساب / الأدمن</button>
+              <button class="pill-btn accent" type="button" id="profAdminChatBtn">المحادثة مع الأدمن</button>
+            </div>
+          </div>
+        `);
+        document.getElementById('closeModalBtn').onclick = closeModal;
+        const profThemeBtn = document.getElementById('profThemeBtn');
+        if (profThemeBtn) {
+          profThemeBtn.onclick = () => {
+            state.theme = state.theme === 'light' ? 'dark' : 'light';
+            saveState();
+            closeModal();
+            document.getElementById('dockProfile').click();
+          };
+        }
+        document.getElementById('profAccountBtn').onclick = () => { closeModal(); openAccountModal('account'); };
+        document.getElementById('profAdminChatBtn').onclick = () => { closeModal(); openAdminChat(); };
+      });
+
+      const seenPeerMsgIds = new Set();
+      let roomId = null;
+
+      let matchErrorShown = false;
+
+      async function joinMatchmaking() {
+        const uid = getCurrentUserId();
+        document.getElementById('chatStatus').textContent = 'جاري البحث عن شخص (الأولوية لنفس الاهتمامات)...';
+        const data = await apiFetch('/api/match/join', {
+          method: 'POST',
+          body: JSON.stringify({
+            userId: uid,
+            region: state.region,
+            interests: state.interests,
+            matchPolicy: {
+              allowAnyRegion: true,
+              allowAnyInterests: true,
+              preferSameInterests: true,
+              preferSameRegion: true
+            }
+          })
+        });
+        if (!data) {
+          document.getElementById('chatStatus').textContent = 'السيرفر لا يستجيب (قد يكون نائماً أو لا يدعم /api/match/join)';
+          if (!matchErrorShown) {
+            matchErrorShown = true;
+            showToast('تعذر الاتصال بسيرفر Render');
+          }
+          return;
+        }
+        matchErrorShown = false;
+        if (data.roomId) {
+          roomId = data.roomId;
+          if (data.peerId || data.matched) {
+            currentPeer = { id: data.peerId || 'peer_live', name: 'مجهول', city: data.peerCity || state.region };
+            updatePeerBadges();
+            const sameInt = data.matchedByInterest ? ' • نفس الاهتمامات' : '';
+            document.getElementById('chatStatus').textContent = `متصل مع مجهول (${currentPeer.city || state.region})${sameInt}`;
+          } else {
+            document.getElementById('chatStatus').textContent = 'في الانتظار... يربطك بأي شخص متاح (مع أولوية لنفس الاهتمامات)';
+          }
+        }
+      }
+
+      async function pollPeerMessages() {
+        if (!document.getElementById('chatScreen').classList.contains('open')) return;
+        const uid = getCurrentUserId();
+        const query = roomId
+          ? `roomId=${encodeURIComponent(roomId)}&userId=${encodeURIComponent(uid)}`
+          : `userId=${encodeURIComponent(uid)}`;
+        const data = await apiFetch(`/api/chat/messages?${query}`);
+        if (!data) return;
+        if (data.roomId) roomId = data.roomId;
+        if (data.peerId && (!currentPeer || currentPeer.id !== data.peerId)) {
+          currentPeer = { id: data.peerId, name: 'مجهول', city: data.peerCity || state.region };
+          updatePeerBadges();
+          document.getElementById('chatStatus').textContent = `متصل مع مجهول (${currentPeer.city || state.region})`;
+        }
+        const list = Array.isArray(data.messages) ? data.messages : [];
+        for (const m of list) {
+          if (!m || !m.id || seenPeerMsgIds.has(m.id)) continue;
+          seenPeerMsgIds.add(m.id);
+          if (m.fromUserId && m.fromUserId !== uid) {
+            appendChatMessage({ id: m.id, sender: 'peer', text: m.text || '', time: m.time || nowTime() });
+          }
+        }
+      }
+
+      renderShell();
+      const statusSpan = document.querySelector('.brand-status span:last-child');
+      if (!API_BASE) {
+        if (statusSpan) statusSpan.textContent = 'بدون سيرفر (جاهز للربط)';
+      } else {
+        apiFetch('/health').then((h) => {
+          if (statusSpan) statusSpan.textContent = h ? 'السيرفر متصل' : 'وضع محلي (السيرفر غير متصل)';
+        });
+      }
+      syncFromServer();
+      setInterval(syncFromServer, 8000);
+      setInterval(pollPeerMessages, 2500);
+    })();
+  </script>
+</body>
+</html>
