@@ -1,17 +1,12 @@
 {
   "name": "libya-chat",
   "version": "1.0.0",
-  "description": "Libya Chat real-time anonymous matchmaking & chat server",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
-    "express": "^4.21.2",
-    "ws": "^8.18.0"
-  },
-  "engines": {
-    "node": ">=18.0.0"
+    "express": "^4.21.2"
   }
 }

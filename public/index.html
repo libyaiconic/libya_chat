@@ -623,10 +623,23 @@
         showToast._t = setTimeout(() => el.classList.remove('show'), 2400);
       }
 
+      function getGuestSessionId() {
+        try {
+          let sid = window.sessionStorage.getItem('libya_guest_sid');
+          if (!sid) {
+            sid = 'guest_' + Math.random().toString(36).slice(2, 10);
+            window.sessionStorage.setItem('libya_guest_sid', sid);
+          }
+          return sid;
+        } catch {
+          return 'guest_' + Math.random().toString(36).slice(2, 10);
+        }
+      }
+
       function getCurrentUserId() {
         return state.mode === 'account' && state.accountEmail
           ? 'acc_' + state.accountEmail.toLowerCase()
-          : 'guest_default';
+          : getGuestSessionId();
       }
 
       function getPeerRole(peerId) {
@@ -1387,7 +1400,12 @@
       }
       syncFromServer();
       setInterval(syncFromServer, 8000);
-      setInterval(pollPeerMessages, 2500);
+      setInterval(async () => {
+        await pollPeerMessages();
+        if (document.getElementById('chatScreen').classList.contains('open') && !roomId && !currentPeer) {
+          joinMatchmaking();
+        }
+      }, 1500);
     })();
   </script>
 </body>

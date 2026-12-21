@@ -1,22 +1,19 @@
 const express = require('express');
-const http = require('http');
-const path = require('path');
 const cors = require('cors');
-const { WebSocketServer } = require('ws');
+const path = require('path');
+const crypto = require('crypto');
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 10000;
 
 app.use(cors());
 app.use(express.json({ limit: '1mb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
-// In-memory store (replace with DB for multi-instance persistence)
-const usersState = new Map();
-const waitingQueue = []; // { userId, region, interests, joinedAt, roomId }
-const rooms = new Map(); // roomId -> { id, users: [u1, u2], meta: {}, messages: [] }
-const userCurrentRoom = new Map(); // userId -> roomId
-const reports = [];
+const waitingQueue = [];
+const rooms = new Map();
+const userRoomMap = new Map();
+const userStateMap = new Map();
 const adminThreads = {
   guest_default: [
     {
@@ -27,249 +24,227 @@ const adminThreads = {
     }
   ]
 };
+const reportsStore = [];
 
 function nowTime() {
   return new Date().toLocaleTimeString('ar-LY', { hour: '2-digit', minute: '2-digit' });
 }
 
-function makeId(prefix) {
-  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+function removeFromQueue(userId) {
+  const idx = waitingQueue.findIndex((u) => u.userId === userId);
+  if (idx !== -1) waitingQueue.splice(idx, 1);
 }
 
-function cleanupQueueUser(userId) {
-  for (let i = waitingQueue.length - 1; i >= 0; i--) {
-    if (waitingQueue[i].userId === userId) waitingQueue.splice(i, 1);
-  }
+function scoreMatch(a, b) {
+  let score = 0;
+  if (a.region && b.region && a.region === b.region) score += 2;
+  const setA = new Set(a.interests || []);
+  const shared = (b.interests || []).filter((x) => setA.has(x));
+  score += shared.length * 3;
+  return { score, sharedCount: shared.length };
 }
 
-function overlapCount(a = [], b = []) {
-  const setB = new Set(b);
-  return a.filter(x => setB.has(x)).length;
-}
-
-function leaveRoom(userId, specificRoomId) {
-  const rid = specificRoomId || userCurrentRoom.get(userId);
-  cleanupQueueUser(userId);
-  if (!rid) return;
-  const room = rooms.get(rid);
+function leaveRoom(userId, targetRoomId) {
+  const roomId = targetRoomId || userRoomMap.get(userId);
+  if (!roomId) return;
+  const room = rooms.get(roomId);
   if (room) {
-    room.users = room.users.filter(u => u !== userId);
-    if (room.users.length === 0) rooms.delete(rid);
-  }
-  if (userCurrentRoom.get(userId) === rid) {
-    userCurrentRoom.delete(userId);
-  }
-}
-
-app.get('/health', (_req, res) => {
-  res.json({ ok: true, onlineRooms: rooms.size, waiting: waitingQueue.length });
-});
-
-app.get('/api/state', (req, res) => {
-  const userId = String(req.query.userId || 'guest_default');
-  const saved = usersState.get(userId) || {};
-  res.json({
-    friends: saved.friends || [],
-    rolesByPeer: saved.rolesByPeer || {},
-    reports: saved.isAdmin ? reports : (saved.reports || []),
-    adminThreads,
-    unreadForUser: saved.unreadForUser || 0
-  });
-});
-
-app.post('/api/state', (req, res) => {
-  const body = req.body || {};
-  const userId = String(body.userId || 'guest_default');
-  const prev = usersState.get(userId) || {};
-  usersState.set(userId, {
-    ...prev,
-    isAdmin: !!body.isAdmin,
-    region: body.region || prev.region || 'ليبيا',
-    interests: Array.isArray(body.interests) ? body.interests : (prev.interests || []),
-    friends: Array.isArray(body.friends) ? body.friends : (prev.friends || []),
-    rolesByPeer: body.rolesByPeer && typeof body.rolesByPeer === 'object' ? body.rolesByPeer : (prev.rolesByPeer || {}),
-    reports: Array.isArray(body.reports) ? body.reports : (prev.reports || []),
-    unreadForUser: typeof prev.unreadForUser === 'number' ? prev.unreadForUser : 0
-  });
-  if (body.adminThreads && typeof body.adminThreads === 'object') {
-    for (const [tid, msgs] of Object.entries(body.adminThreads)) {
-      if (Array.isArray(msgs) && msgs.length > 0) {
-        adminThreads[tid] = msgs;
-      }
+    room.users = room.users.filter((id) => id !== userId);
+    if (room.users.length === 0) {
+      rooms.delete(roomId);
     }
   }
-  res.json({ ok: true });
+  if (userRoomMap.get(userId) === roomId) {
+    userRoomMap.delete(userId);
+  }
+}
+
+app.get('/health', (req, res) => {
+  res.json({
+    ok: true,
+    waiting: waitingQueue.length,
+    activeRooms: rooms.size,
+    reports: reportsStore.length
+  });
 });
 
 app.post('/api/match/join', (req, res) => {
-  const body = req.body || {};
-  const userId = String(body.userId || makeId('u'));
-  const region = String(body.region || 'ليبيا');
-  const interests = Array.isArray(body.interests) ? body.interests : [];
+  const userId = String(req.body?.userId || '').trim();
+  if (!userId) return res.status(400).json({ ok: false, error: 'userId required' });
+
+  const region = String(req.body?.region || 'ليبيا');
+  const interests = Array.isArray(req.body?.interests) ? req.body.interests : [];
 
   leaveRoom(userId);
+  removeFromQueue(userId);
 
-  // Priority: 1) highest interest overlap, 2) same region, 3) FIFO
-  let bestIdx = -1;
-  let bestScore = -1;
+  const candidate = { userId, region, interests, joinedAt: Date.now() };
+
+  let bestIndex = -1;
+  let bestMeta = { score: -1, sharedCount: 0 };
+
   for (let i = 0; i < waitingQueue.length; i++) {
-    const candidate = waitingQueue[i];
-    if (candidate.userId === userId) continue;
-    const shared = overlapCount(interests, candidate.interests);
-    const sameRegion = candidate.region === region ? 1 : 0;
-    const score = shared * 100 + sameRegion * 10 - i * 0.01;
-    if (score > bestScore) {
-      bestScore = score;
-      bestIdx = i;
+    const entry = waitingQueue[i];
+    if (entry.userId === userId) continue;
+    const meta = scoreMatch(candidate, entry);
+    if (meta.score > bestMeta.score) {
+      bestMeta = meta;
+      bestIndex = i;
     }
   }
 
-  if (bestIdx >= 0) {
-    const peer = waitingQueue.splice(bestIdx, 1)[0];
-    const roomId = makeId('room');
+  if (bestIndex !== -1) {
+    const partner = waitingQueue.splice(bestIndex, 1)[0];
+    const roomId = 'room_' + crypto.randomBytes(6).toString('hex');
     const room = {
       id: roomId,
-      users: [userId, peer.userId],
-      meta: {
+      users: [userId, partner.userId],
+      metaByUser: {
         [userId]: { region, interests },
-        [peer.userId]: { region: peer.region, interests: peer.interests }
+        [partner.userId]: { region: partner.region, interests: partner.interests }
       },
       messages: []
     };
     rooms.set(roomId, room);
-    userCurrentRoom.set(userId, roomId);
-    userCurrentRoom.set(peer.userId, roomId);
+    userRoomMap.set(userId, roomId);
+    userRoomMap.set(partner.userId, roomId);
 
-    const matchedByInterest = overlapCount(interests, peer.interests) > 0;
     return res.json({
+      ok: true,
       matched: true,
       roomId,
-      peerId: peer.userId,
-      peerCity: peer.region,
-      matchedByInterest
+      peerId: partner.userId,
+      peerCity: partner.region,
+      matchedByInterest: bestMeta.sharedCount > 0
     });
   }
 
-  const roomId = makeId('room');
-  rooms.set(roomId, {
-    id: roomId,
-    users: [userId],
-    meta: { [userId]: { region, interests } },
-    messages: []
-  });
-  userCurrentRoom.set(userId, roomId);
-  waitingQueue.push({ userId, region, interests, joinedAt: Date.now(), roomId });
-
+  waitingQueue.push(candidate);
   return res.json({
+    ok: true,
     matched: false,
-    roomId,
-    peerId: null,
-    matchedByInterest: false
+    roomId: null,
+    waiting: waitingQueue.length
   });
 });
 
 app.post('/api/match/leave', (req, res) => {
-  const body = req.body || {};
-  leaveRoom(String(body.userId || ''), body.roomId ? String(body.roomId) : null);
+  const userId = String(req.body?.userId || '').trim();
+  const roomId = req.body?.roomId;
+  if (userId) {
+    removeFromQueue(userId);
+    leaveRoom(userId, roomId);
+  }
   res.json({ ok: true });
 });
 
-app.get('/api/chat/messages', (req, res) => {
-  const userId = String(req.query.userId || '');
-  const roomId = String(req.query.roomId || userCurrentRoom.get(userId) || '');
-  const room = rooms.get(roomId);
-  if (!room) {
-    return res.json({ roomId: null, peerId: null, messages: [] });
+app.post('/api/chat/message', (req, res) => {
+  const userId = String(req.body?.fromUserId || '').trim();
+  const text = String(req.body?.text || '').trim();
+  const roomId = req.body?.roomId || userRoomMap.get(userId);
+
+  if (!userId || !text) return res.status(400).json({ ok: false, error: 'invalid payload' });
+  if (!roomId || !rooms.has(roomId)) {
+    return res.json({ ok: false, error: 'room_not_ready' });
   }
-  const peerId = room.users.find(u => u !== userId) || null;
-  const peerCity = peerId && room.meta[peerId] ? room.meta[peerId].region : 'ليبيا';
+
+  const room = rooms.get(roomId);
+  const msg = {
+    id: 'msg_' + crypto.randomBytes(5).toString('hex'),
+    fromUserId: userId,
+    text,
+    time: nowTime()
+  };
+  room.messages.push(msg);
+  if (room.messages.length > 200) room.messages.shift();
+
+  res.json({ ok: true, roomId, message: msg });
+});
+
+app.get('/api/chat/messages', (req, res) => {
+  const userId = String(req.query?.userId || '').trim();
+  const roomId = String(req.query?.roomId || userRoomMap.get(userId) || '').trim();
+
+  if (!roomId || !rooms.has(roomId)) {
+    return res.json({ ok: true, roomId: null, peerId: null, messages: [] });
+  }
+
+  const room = rooms.get(roomId);
+  const peerId = room.users.find((id) => id !== userId) || null;
+  const peerCity = peerId ? room.metaByUser[peerId]?.region || 'ليبيا' : null;
+
   res.json({
-    roomId: room.id,
+    ok: true,
+    roomId,
     peerId,
     peerCity,
     messages: room.messages
   });
 });
 
-app.post('/api/chat/message', (req, res) => {
-  const body = req.body || {};
-  const fromUserId = String(body.fromUserId || '');
-  const text = String(body.text || '').trim();
-  if (!text) return res.status(400).json({ error: 'Empty message' });
-
-  const roomId = String(body.roomId || userCurrentRoom.get(fromUserId) || '');
-  const room = rooms.get(roomId);
-  if (!room) return res.status(404).json({ error: 'Room not found' });
-
-  const msg = {
-    id: makeId('msg'),
-    fromUserId,
-    text,
-    time: nowTime()
-  };
-  room.messages.push(msg);
-
-  // Broadcast via WebSocket if connected
-  wss.clients.forEach(client => {
-    if (client.readyState === 1 && client.roomId === room.id) {
-      client.send(JSON.stringify({ type: 'chat:message', roomId: room.id, message: msg }));
-    }
+app.get('/api/state', (req, res) => {
+  const userId = String(req.query?.userId || 'guest_default');
+  const saved = userStateMap.get(userId) || {};
+  res.json({
+    friends: saved.friends || [],
+    rolesByPeer: saved.rolesByPeer || {},
+    reports: reportsStore,
+    adminThreads,
+    unreadForUser: saved.unreadForUser || 0
   });
-
-  res.json({ ok: true, message: msg });
 });
 
-app.post('/api/reports', (req, res) => {
-  const body = req.body || {};
-  const rep = body.report || {};
-  const item = {
-    id: rep.id || makeId('rep'),
-    reporterId: String(body.reporterId || 'guest_default'),
-    msgId: rep.msgId || '',
-    text: String(rep.text || ''),
-    reason: String(rep.reason || 'إساءة'),
-    note: String(rep.note || ''),
-    time: rep.time || nowTime(),
-    status: 'pending'
-  };
-  reports.unshift(item);
-  res.json({ ok: true, report: item });
+app.post('/api/state', (req, res) => {
+  const userId = String(req.body?.userId || 'guest_default');
+  const prev = userStateMap.get(userId) || {};
+  userStateMap.set(userId, {
+    friends: Array.isArray(req.body?.friends) ? req.body.friends : prev.friends || [],
+    rolesByPeer: req.body?.rolesByPeer || prev.rolesByPeer || {},
+    region: req.body?.region || prev.region || 'ليبيا',
+    interests: Array.isArray(req.body?.interests) ? req.body.interests : prev.interests || [],
+    unreadForUser: prev.unreadForUser || 0
+  });
+  res.json({ ok: true });
 });
 
 app.post('/api/admin-chat/message', (req, res) => {
-  const body = req.body || {};
-  const threadId = String(body.threadId || 'guest_default');
-  const from = body.from === 'admin' ? 'admin' : 'user';
-  const text = String(body.text || '').trim();
-  if (!text) return res.status(400).json({ error: 'Empty message' });
+  const threadId = String(req.body?.threadId || 'guest_default');
+  const from = req.body?.from === 'admin' ? 'admin' : 'user';
+  const text = String(req.body?.text || '').trim();
+  if (!text) return res.status(400).json({ ok: false });
 
   if (!adminThreads[threadId]) adminThreads[threadId] = [];
-  const msg = { id: makeId('adm'), from, text, time: nowTime() };
-  adminThreads[threadId].push(msg);
+  adminThreads[threadId].push({
+    id: 'a_' + crypto.randomBytes(5).toString('hex'),
+    from,
+    text,
+    time: nowTime()
+  });
 
   if (from === 'admin') {
-    const st = usersState.get(threadId) || {};
-    st.unreadForUser = (st.unreadForUser || 0) + 1;
-    usersState.set(threadId, st);
+    const prev = userStateMap.get(threadId) || {};
+    userStateMap.set(threadId, { ...prev, unreadForUser: (prev.unreadForUser || 0) + 1 });
   }
 
-  res.json({ ok: true, message: msg });
+  res.json({ ok: true });
 });
 
-const server = http.createServer(app);
-const wss = new WebSocketServer({ server });
-
-wss.on('connection', (ws) => {
-  ws.on('message', (raw) => {
-    try {
-      const data = JSON.parse(String(raw));
-      if (data.type === 'join_room' && data.roomId) {
-        ws.roomId = String(data.roomId);
-      }
-    } catch {}
-  });
+app.post('/api/reports', (req, res) => {
+  const report = req.body?.report;
+  if (report && report.id) {
+    reportsStore.unshift({
+      ...report,
+      reporterId: req.body?.reporterId || 'guest_default',
+      status: report.status || 'pending'
+    });
+  }
+  res.json({ ok: true });
 });
 
-server.listen(PORT, () => {
+app.get('*', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+app.listen(PORT, () => {
   console.log(`Libya Chat server running on port ${PORT}`);
 });
