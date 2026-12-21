@@ -476,6 +476,7 @@
       const STORAGE_KEY = 'libya_chat_v1';
       const API_BASE = (
         window.LIBYA_CHAT_API ||
+        'https://libya-chat-k1kz.onrender.com' ||
         (window.location.protocol.startsWith('http') ? window.location.origin : '')
       ).replace(/\/+$/, '');
       const ADMIN_CODE = 'AHMEDREEM38';
@@ -982,7 +983,7 @@
             body.innerHTML = `
               <div class="list-item">
                 <div><strong>حالة الأدمن:</strong> ${state.isAdmin ? 'مفعّل' : 'غير مفعّل'}</div>
-                <input class="field" type="text" id="adminCodeInput" placeholder="أدخل كود الأدمن (مثال: AHMEDREEM38)" />
+                <input class="field" type="text" id="adminCodeInput" placeholder="أدخل كود الأدمن" />
                 <div class="row">
                   <button class="pill-btn accent" type="button" id="activateAdminBtn">تفعيل الأدمن</button>
                   ${state.isAdmin ? '<button class="danger-btn" type="button" id="revokeAdminBtn">إلغاء الأدمن</button>' : ''}
