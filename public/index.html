@@ -700,6 +700,7 @@
       let matchTimer = null;
 
       function startRandomChat(fixedPeer) {
+        manualExit = false;
         clearTimeout(matchTimer);
         const screen = document.getElementById('chatScreen');
         const msgBox = document.getElementById('chatMessages');
@@ -761,16 +762,31 @@
       }
 
       document.getElementById('startChatBtn').addEventListener('click', () => startRandomChat(null));
-      document.getElementById('nextPeerBtn').addEventListener('click', () => startRandomChat(null));
+      document.getElementById('nextPeerBtn').addEventListener('click', () => {
+        if (roomId) {
+          apiFetch('/api/match/leave', {
+            method: 'POST',
+            body: JSON.stringify({ roomId, userId: getCurrentUserId(), reason: 'next' })
+          });
+        }
+        startRandomChat(null);
+      });
+      let manualExit = false;
       document.getElementById('exitChatBtn').addEventListener('click', () => {
+        manualExit = true;
         clearTimeout(matchTimer);
         if (roomId) {
           apiFetch('/api/match/leave', {
             method: 'POST',
-            body: JSON.stringify({ roomId, userId: getCurrentUserId() })
+            body: JSON.stringify({ roomId, userId: getCurrentUserId(), reason: 'left' })
           });
         }
+        const chatInput = document.getElementById('chatInput');
+        const sendBtn = document.querySelector('#chatForm .send-btn');
+        if (chatInput) { chatInput.disabled = false; chatInput.placeholder = 'اكتب رسالتك...'; }
+        if (sendBtn) sendBtn.disabled = false;
         roomId = null;
+        currentPeer = null;
         document.getElementById('chatScreen').classList.remove('open');
       });
 
@@ -1373,6 +1389,21 @@
           : `userId=${encodeURIComponent(uid)}`;
         const data = await apiFetch(`/api/chat/messages?${query}`);
         if (!data) return;
+        if (data.peerLeft && roomId) {
+          const leftText = data.leftReason === 'next'
+            ? 'الشخص اللي معاك انتقل لشخص آخر.'
+            : 'الشخص اللي معاك غادر الدردشة.';
+          roomId = null;
+          currentPeer = null;
+          updatePeerBadges();
+          document.getElementById('chatStatus').textContent = leftText;
+          const chatInput = document.getElementById('chatInput');
+          const sendBtn = document.querySelector('#chatForm .send-btn');
+          if (chatInput) { chatInput.disabled = true; chatInput.placeholder = 'انتهت المحادثة — اضغط التالي أو إنهاء'; }
+          if (sendBtn) sendBtn.disabled = true;
+          appendChatMessage({ id: 'sys_' + Date.now(), sender: 'peer', text: leftText, time: nowTime() });
+          return;
+        }
         if (data.roomId) roomId = data.roomId;
         if (data.peerId && (!currentPeer || currentPeer.id !== data.peerId)) {
           currentPeer = { id: data.peerId, name: 'مجهول', city: data.peerCity || state.region };
@@ -1402,7 +1433,7 @@
       setInterval(syncFromServer, 8000);
       setInterval(async () => {
         await pollPeerMessages();
-        if (document.getElementById('chatScreen').classList.contains('open') && !roomId && !currentPeer) {
+        if (document.getElementById('chatScreen').classList.contains('open') && !manualExit && !roomId && !currentPeer) {
           joinMatchmaking();
         }
       }, 1500);

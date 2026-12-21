@@ -49,9 +49,14 @@ function leaveRoom(userId, targetRoomId) {
   if (!roomId) return;
   const room = rooms.get(roomId);
   if (room) {
+    room.closedBy = userId;
+    room.closedAt = Date.now();
     room.users = room.users.filter((id) => id !== userId);
     if (room.users.length === 0) {
-      rooms.delete(roomId);
+      setTimeout(() => {
+        const cur = rooms.get(roomId);
+        if (cur && cur.users.length === 0) rooms.delete(roomId);
+      }, 15000);
     }
   }
   if (userRoomMap.get(userId) === roomId) {
@@ -130,7 +135,11 @@ app.post('/api/match/join', (req, res) => {
 
 app.post('/api/match/leave', (req, res) => {
   const userId = String(req.body?.userId || '').trim();
-  const roomId = req.body?.roomId;
+  const roomId = req.body?.roomId || userRoomMap.get(userId);
+  const reason = req.body?.reason === 'next' ? 'next' : 'left';
+  if (roomId && rooms.has(roomId)) {
+    rooms.get(roomId).closedReason = reason;
+  }
   if (userId) {
     removeFromQueue(userId);
     leaveRoom(userId, roomId);
@@ -166,18 +175,21 @@ app.get('/api/chat/messages', (req, res) => {
   const roomId = String(req.query?.roomId || userRoomMap.get(userId) || '').trim();
 
   if (!roomId || !rooms.has(roomId)) {
-    return res.json({ ok: true, roomId: null, peerId: null, messages: [] });
+    return res.json({ ok: true, roomId: null, peerId: null, peerLeft: true, leftReason: 'left', messages: [] });
   }
 
   const room = rooms.get(roomId);
   const peerId = room.users.find((id) => id !== userId) || null;
   const peerCity = peerId ? room.metaByUser[peerId]?.region || 'ليبيا' : null;
+  const peerLeft = !peerId || (room.closedBy && room.closedBy !== userId);
 
   res.json({
     ok: true,
     roomId,
     peerId,
     peerCity,
+    peerLeft,
+    leftReason: room.closedReason || 'left',
     messages: room.messages
   });
 });
